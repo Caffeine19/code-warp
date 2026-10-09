@@ -43,11 +43,18 @@
     "commands": [
       {
         "command": "warp-terminal.openInNewWindow",
-        "title": "Open Warp Terminal in New Window"
+        "title": "Open Warp Terminal in New Window",
+        "category": "Warp"
       },
       {
         "command": "warp-terminal.openInNewTab",
-        "title": "Open Warp Terminal in New Tab"
+        "title": "Open Warp Terminal in New Tab",
+        "category": "Warp"
+      },
+      {
+        "command": "warp-terminal.openLaunchConfiguration",
+        "title": "Open Launch Configuration",
+        "category": "Warp"
       }
     ],
     "menus": {

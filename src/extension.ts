@@ -1,14 +1,17 @@
 import * as vscode from "vscode";
+import * as os from "os";
+import * as path from "path";
 import { getWarpActionUri } from "./uri";
+import { scanLaunchConfigs, LaunchConfigEntry } from "./launch-config";
 
 /**
  * Get the workspace folder path for the current context
  */
 const getWorkspacePath = (uri?: vscode.Uri): string => {
-  const homedir = require("os").homedir();
-  
+  const homedir = os.homedir();
+
   if (!uri) {
-    // Should just throw an error 
+    // Should just throw an error
     return homedir;
   }
 
@@ -20,7 +23,6 @@ const getWorkspacePath = (uri?: vscode.Uri): string => {
 
   // If no workspace folder found, use the directory of the file
   if (uri.scheme === "file") {
-    const path = require("path");
     return path.dirname(uri.fsPath);
   }
 
@@ -70,6 +72,59 @@ async function openWarpInNewTab(uri?: vscode.Uri): Promise<void> {
   }
 }
 
+/**
+ * Show a QuickPick of available launch configurations.
+ * Returns the selected LaunchConfigEntry, or undefined if cancelled.
+ */
+async function pickLaunchConfiguration(): Promise<
+  LaunchConfigEntry | undefined
+> {
+  const configs = await scanLaunchConfigs();
+
+  if (configs.length === 0) {
+    vscode.window.showWarningMessage(
+      "No launch configurations found. Create one in Warp terminal first.",
+    );
+    return undefined;
+  }
+
+  const items = configs.map((c: LaunchConfigEntry) => ({
+    label: c.name,
+    description: c.fileName,
+    config: c,
+  }));
+
+  const picked = await vscode.window.showQuickPick(items, {
+    placeHolder: "Select a Warp configuration",
+    matchOnDescription: true,
+    matchOnDetail: true,
+  });
+
+  return picked?.config;
+}
+
+/**
+ * Open a Warp Launch Configuration or Tab Config
+ */
+async function openLaunchConfiguration(): Promise<void> {
+  const config = await pickLaunchConfiguration();
+  if (!config) {
+    return;
+  }
+
+  const warpUri = getWarpActionUri.launchConfiguration(config.name);
+  console.log(`Opening launch configuration: ${config.name}`);
+  console.log(`Warp URI: ${warpUri}`);
+
+  const success = await vscode.env.openExternal(vscode.Uri.parse(warpUri));
+
+  if (!success) {
+    vscode.window.showErrorMessage(
+      "Failed to open Warp launch configuration. Make sure Warp is installed.",
+    );
+  }
+}
+
 export function activate(context: vscode.ExtensionContext) {
   console.log("Warp Terminal extension is now active!");
 
@@ -84,7 +139,16 @@ export function activate(context: vscode.ExtensionContext) {
     openWarpInNewTab,
   );
 
-  context.subscriptions.push(disposableWindow, disposableTab);
+  const disposableLaunchConfig = vscode.commands.registerCommand(
+    "warp-terminal.openLaunchConfiguration",
+    openLaunchConfiguration,
+  );
+
+  context.subscriptions.push(
+    disposableWindow,
+    disposableTab,
+    disposableLaunchConfig,
+  );
 
   // Show activation message
   vscode.window.showInformationMessage("Warp Terminal extension activated!");
